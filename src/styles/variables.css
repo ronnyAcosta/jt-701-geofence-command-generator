@@ -27,6 +27,12 @@
   --auth-blob-1: color-mix(in srgb, var(--color-accent) 16%, transparent);
   --auth-blob-2: color-mix(in srgb, var(--color-primary) 18%, transparent);
   --auth-blob-3: color-mix(in srgb, var(--color-accent) 10%, transparent);
+
+  --auth-ink: #17232c;
+  --auth-fence: #3388ff;
+  --auth-map-bg: #e3eaef;
+  --auth-map-line: #cfd9e0;
+  --auth-map-water: #c9dbe7;
 }
 
 [data-theme="dark"] {
@@ -58,4 +64,10 @@
   --auth-blob-1: color-mix(in srgb, var(--color-accent) 22%, transparent);
   --auth-blob-2: color-mix(in srgb, var(--color-primary) 26%, transparent);
   --auth-blob-3: color-mix(in srgb, var(--color-accent) 14%, transparent);
+
+  --auth-ink: #e8eef2;
+  --auth-fence: #3388ff;
+  --auth-map-bg: #0a2436;
+  --auth-map-line: #17405a;
+  --auth-map-water: #0f3550;
 }

@@ -246,3 +246,206 @@ body:has(.auth-page) {
     transition: none;
   }
 }
+
+/* ==========================================================================
+   Public auth pages: form pane + geofence preview panel
+   (.auth-page above stays for UpdateUserPage)
+   ========================================================================== */
+
+body:has(.auth-split) {
+  background-color: var(--auth-page-bg);
+}
+
+.auth-split {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  min-height: 0;
+  font-family: 'Barlow', 'Roboto', sans-serif;
+}
+
+/* tag-styles.css sets Roboto on `*`, so inheritance alone is not enough */
+.auth-split *:not(.material-icons) {
+  font-family: 'Barlow', 'Roboto', sans-serif;
+}
+
+.auth-split .auth-card {
+  align-self: center;
+  justify-self: center;
+  max-width: 28rem;
+  padding: 1.5rem 1.5rem 1rem;
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.auth-split .auth-mark {
+  display: none;
+}
+
+.auth-split .auth-heading {
+  color: var(--auth-ink);
+  font: 600 1.75rem/1.15 'Barlow', 'Roboto', sans-serif;
+  letter-spacing: 0;
+}
+
+.auth-split .auth-subheading {
+  margin-bottom: 1.5rem;
+  font-size: 1rem;
+}
+
+/* Materialize's #9e9e9e label is too faint on the page background.
+   FormField's inline focus/error colors still take precedence. */
+.auth-split .input-field label {
+  color: var(--auth-muted);
+}
+
+/* A negative top margin pulls this flex box beside the last floated
+   Materialize field, which shrinks it to zero width */
+.auth-split .auth-form-aside {
+  margin-top: 0;
+}
+
+.auth-split .auth-footer {
+  text-align: left;
+}
+
+/* Preview panel */
+
+.auth-preview {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 1rem 1rem 1rem 0;
+  overflow: hidden;
+  background-color: var(--auth-map-bg);
+  border: 1px solid var(--auth-border);
+  border-radius: 12px;
+}
+
+.auth-preview-map {
+  flex: 1;
+  display: block;
+  width: 100%;
+  min-height: 0;
+}
+
+.auth-preview-street {
+  fill: none;
+  stroke: var(--auth-map-line);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.auth-preview-water {
+  fill: var(--auth-map-water);
+}
+
+.auth-preview-fence {
+  fill: color-mix(in srgb, var(--auth-fence) 20%, transparent);
+  stroke: var(--auth-fence);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: auth-fence-draw 0.9s ease-out both;
+}
+
+.auth-preview-vertex {
+  fill: #ffffff;
+  stroke: var(--auth-fence);
+  stroke-width: 2;
+  animation: auth-fade-in 0.3s ease-out 0.8s both;
+}
+
+.auth-preview-badge circle {
+  fill: #096fa8;
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
+.auth-preview-badge text {
+  fill: #ffffff;
+  font: 600 15px 'Barlow', 'Roboto', sans-serif;
+}
+
+.auth-preview-badge {
+  animation: auth-fade-in 0.3s ease-out 1s both;
+}
+
+.auth-preview-caption {
+  padding: 1.25rem 1.5rem 1.5rem;
+  border-top: 1px solid var(--auth-border);
+  background-color: var(--auth-surface);
+}
+
+.auth-preview-title {
+  margin: 0;
+  color: var(--auth-ink);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.auth-preview-text {
+  margin: 0.25rem 0 0;
+  color: var(--auth-muted);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+@keyframes auth-fence-draw {
+  from {
+    stroke-dashoffset: 1;
+    fill-opacity: 0;
+  }
+  to {
+    stroke-dashoffset: 0;
+    fill-opacity: 1;
+  }
+}
+
+@keyframes auth-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 899px) {
+  .auth-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .auth-preview {
+    display: none;
+  }
+
+  .auth-split .auth-mark {
+    display: block;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .auth-split .auth-card {
+    padding: 1.25rem 1.25rem 1rem;
+  }
+
+  .auth-split .auth-heading {
+    font-size: 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-preview-fence,
+  .auth-preview-vertex,
+  .auth-preview-badge {
+    animation: none;
+  }
+}
