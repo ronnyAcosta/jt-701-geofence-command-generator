@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom';
 import FormField from '../components/input/FormField';
 import AuthCard from '../components/layout/AuthCard';
 import { toast } from 'sonner';
+import { getAuthErrorMessage } from '../helpers/authErrors';
 
 const initialFieldState = { error: false, message: false };
 
@@ -21,6 +22,7 @@ const RegisterPage = () => {
     confirmPassword: ''
   })
   const {userName, email, password, confirmPassword} = userRegister;
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [fields, setFields] = useState({
     userName: { ...initialFieldState },
@@ -46,8 +48,9 @@ const RegisterPage = () => {
     })
   }
 
-  const handleRegister = (e) =>{
+  const handleRegister = async (e) =>{
     e.preventDefault();
+    if (isSubmitting) return;
 
     const validator = { confirm: true };
 
@@ -72,12 +75,13 @@ const RegisterPage = () => {
       }
 
     if(validator.confirm === true){
-      dispatch(register(userName, email, password))
-        .catch((error) => {
-          if(error.code === 'auth/email-already-in-use'){
-            toast.error("Email already in use");
-          }
-        });
+      setIsSubmitting(true);
+      try {
+        await dispatch(register(userName, email, password));
+      } catch (error) {
+        toast.error(getAuthErrorMessage(error, "Could not create the account. Try again"));
+        setIsSubmitting(false);
+      }
     }
   }
 
@@ -144,7 +148,7 @@ const RegisterPage = () => {
           />
         </div>
 
-        <button type='submit' className='btn auth-submit waves-effect waves-light'>Create account</button>
+        <button type='submit' className='btn auth-submit waves-effect waves-light' disabled={isSubmitting}>Create account</button>
       </form>
 
       <p className="auth-footer">

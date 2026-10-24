@@ -7,6 +7,7 @@ import FormField from '../components/input/FormField';
 import GoogleLogo from '../components/icons/GoogleLogo';
 import AuthCard from '../components/layout/AuthCard';
 import { toast } from 'sonner';
+import { getAuthErrorMessage, isPopupCancelled } from '../helpers/authErrors';
 
 const LoginPage = () => {
 
@@ -17,6 +18,7 @@ const LoginPage = () => {
     password: ''
   })
   const {email, password} = userLogin;
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
 
   const handleChange = (e) =>{
@@ -26,14 +28,27 @@ const LoginPage = () => {
     })
   }
 
-  const handleSubmit = (e) =>{
+  const handleSubmit = async (e) =>{
     e.preventDefault();
-    dispatch(loginWithEmail(email, password))
-      .catch((error) => {
-        if(error.code === 'auth/invalid-credential'){
-          toast.error("Invalid email or password");
-        }
-      });
+    if (isSubmitting) return;
+
+    setIsSubmitting(true);
+    try {
+      await dispatch(loginWithEmail(email, password));
+    } catch (error) {
+      toast.error(getAuthErrorMessage(error, "Could not log in. Try again"));
+      setIsSubmitting(false);
+    }
+  }
+
+  const handleGoogleLogin = async () => {
+    try {
+      await dispatch(googleLoginWithPopUp());
+    } catch (error) {
+      if (!isPopupCancelled(error)) {
+        toast.error(getAuthErrorMessage(error, "Could not log in with Google"));
+      }
+    }
   }
 
   return (
@@ -69,7 +84,7 @@ const LoginPage = () => {
           <Link to="/restore" className="auth-link">Forgot password?</Link>
         </div>
 
-        <button type='submit' className='btn auth-submit waves-effect waves-light'>Log in</button>
+        <button type='submit' className='btn auth-submit waves-effect waves-light' disabled={isSubmitting}>Log in</button>
       </form>
 
       <div className="auth-divider"><span>or</span></div>
@@ -77,7 +92,7 @@ const LoginPage = () => {
       <button
         type="button"
         className="auth-google"
-        onClick={()=>{dispatch(googleLoginWithPopUp())}}
+        onClick={handleGoogleLogin}
       >
         <GoogleLogo />
         Continue with Google

@@ -5,15 +5,42 @@ import { Link, useNavigate } from 'react-router-dom';
 import NavBar from '../components/layout/NavBar';
 import FormField from '../components/input/FormField';
 
-import { logout, updateUserName, googleLoginWithPopUp } from '../actions/authAction';
+import { updateUserName } from '../actions/authAction';
+import { getAuthErrorMessage, isPopupCancelled } from '../helpers/authErrors';
 
-import { updateProfile, updatePassword, deleteUser, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
-import { auth, db } from '../firebase/config-firebase';
+import { updateProfile, updatePassword, deleteUser, EmailAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup } from 'firebase/auth';
+import { auth, db, googleAuthProvider } from '../firebase/config-firebase';
 import { collection, deleteDoc, getDocs } from 'firebase/firestore';
 import { toast } from 'sonner';
 import * as AlertDialog from '@radix-ui/react-alert-dialog';
 
 const initialFieldState = { error: false, message: false };
+
+// Must resolve before any sensitive call: reauthenticateWithPopup (unlike
+// signInWithPopup) also rejects if a different Google account is chosen
+const reauthenticateWithGoogle = async () => {
+  try {
+    await reauthenticateWithPopup(auth.currentUser, googleAuthProvider);
+    return true;
+  } catch (error) {
+    if (!isPopupCancelled(error)) {
+      toast.error(getAuthErrorMessage(error, "Could not verify your Google account"));
+    }
+    return false;
+  }
+}
+
+const deleteUserData = async (uid) => {
+  const [geofencesSnapshot, centerPointSnapshot] = await Promise.all([
+    getDocs(collection(db, `users/${uid}/geofences`)),
+    getDocs(collection(db, `users/${uid}/centerPoint`)),
+  ]);
+
+  await Promise.all([
+    ...geofencesSnapshot.docs.map((docSnap) => deleteDoc(docSnap.ref)),
+    ...centerPointSnapshot.docs.map((docSnap) => deleteDoc(docSnap.ref)),
+  ]);
+}
 
 const UpdateUserPage = () => {
   const dispatch = useDispatch();
@@ -21,12 +48,13 @@ const UpdateUserPage = () => {
 
   const user = auth.currentUser;
 
-  const hasPasswordProvider = user.providerData.some(
+  // currentUser becomes null for a moment after the account is deleted
+  const hasPasswordProvider = (user?.providerData ?? []).some(
     (provider) => provider.providerId === 'password'
   );
 
   const [userInfo, setUserInfo] = useState({
-    userName: user.displayName,
+    userName: user?.displayName ?? '',
     currentPassword: '',
     newPassword: '',
     confirmNewPassword: ''
@@ -41,6 +69,8 @@ const UpdateUserPage = () => {
   });
 
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
 
   const setFieldError = (name, error) =>
@@ -72,21 +102,16 @@ const UpdateUserPage = () => {
       await reauthenticateWithCredential(auth.currentUser, credential);
       return true;
     } catch (error) {
-      console.log(error);
       setFieldError('currentPassword', true);
+      if (error.code !== 'auth/invalid-credential') {
+        toast.error(getAuthErrorMessage(error, "Could not verify your password"));
+      }
       return false;
     }
   }
 
-  const reauthenticateWithGoogle = async () => {
-    try {
-      dispatch(googleLoginWithPopUp());
-      return true;
-    } catch (error) {
-      console.log(error);
-      return false;
-    }
-  }
+  const reauthenticate = () =>
+    hasPasswordProvider ? reauthenticateWithCurrentPassword() : reauthenticateWithGoogle();
 
   const handleSubmit = async (e) =>{
     e.preventDefault();
@@ -111,63 +136,71 @@ const UpdateUserPage = () => {
       setFieldError('userName', true);
     }
 
-    if(!passwordFieldsValid || !userNameValid) return;
+    if(!passwordFieldsValid || !userNameValid || isSaving) return;
 
-    const needsReauth = hasPasswordProvider || wantsPasswordChange;
+    setIsSaving(true);
+    try {
+      const needsReauth = hasPasswordProvider || wantsPasswordChange;
+      if(needsReauth && !(await reauthenticate())) return;
 
-    if(needsReauth){
-      const reauthenticated = hasPasswordProvider
-        ? await reauthenticateWithCurrentPassword()
-        : await reauthenticateWithGoogle();
+      if(wantsPasswordChange){
+        try {
+          await updatePassword(auth.currentUser, newPassword);
+        } catch (error) {
+          toast.error(getAuthErrorMessage(error, "Could not update the password"));
+          return;
+        }
+      }
 
-      if(!reauthenticated) return;
-    }
+      const currentUser = auth.currentUser;
 
-    if(wantsPasswordChange){
-      await updatePassword(auth.currentUser, newPassword).catch((error) => console.log(error));
-    }
+      try {
+        await updateProfile(currentUser, {displayName: userName});
+      } catch (error) {
+        toast.error(getAuthErrorMessage(error, "Could not update the user name"));
+        return;
+      }
 
-    const currentUser = auth.currentUser;
+      dispatch(updateUserName(currentUser.uid, currentUser.displayName));
 
-    await updateProfile(currentUser, {displayName: userName})
-      .then( () => {
-        dispatch(updateUserName(currentUser.uid, currentUser.displayName));
-
-        setUserInfo({
-          userName: currentUser.displayName,
-          currentPassword: '',
-          newPassword: '',
-          confirmNewPassword: ''
-        });
-      })
-      .catch((error) => console.log(error));
+      setUserInfo({
+        userName: currentUser.displayName ?? '',
+        currentPassword: '',
+        newPassword: '',
+        confirmNewPassword: ''
+      });
 
       toast.success('User data updated successfully');
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   const handleDelete = async () => {
-  const reauthenticated = hasPasswordProvider
-    ? await reauthenticateWithCurrentPassword()
-    : await reauthenticateWithGoogle();
+    if (isDeleting) return;
 
-  if (!reauthenticated) return;
+    setIsDeleting(true);
+    try {
+      // Nothing is deleted unless reauthentication actually succeeded
+      if (!(await reauthenticate())) return;
 
-  try {
-    const geofencesSnapshot = await getDocs(collection(db, `users/${user.uid}/geofences`));
-    const centerPointSnapshot = await getDocs(collection(db, `users/${user.uid}/centerPoint`));
+      const currentUser = auth.currentUser;
 
-    await Promise.all([
-      ...geofencesSnapshot.docs.map((docSnap) => deleteDoc(docSnap.ref)),
-      ...centerPointSnapshot.docs.map((docSnap) => deleteDoc(docSnap.ref)),
-    ]);
+      try {
+        await deleteUserData(currentUser.uid);
+        await deleteUser(currentUser);
+      } catch (error) {
+        toast.error(getAuthErrorMessage(error, "Could not delete the account. Try again"));
+        return;
+      }
 
-    await deleteUser(auth.currentUser);
-    dispatch(logout());
-    navigate('/login');
-  } catch (error) {
-    console.log(error);
+      // AppRouter clears the store when Firebase reports the signed-out user
+      toast.success('Account deleted');
+      navigate('/login', { replace: true });
+    } finally {
+      setIsDeleting(false);
+    }
   }
-}
 
 
   return (
@@ -240,7 +273,7 @@ const UpdateUserPage = () => {
               />
             </div>
 
-            <button type='submit' className='btn auth-submit waves-effect waves-light'>Save changes</button>
+            <button type='submit' className='btn auth-submit waves-effect waves-light' disabled={isSaving}>Save changes</button>
           </form>
 
           <div className="danger-zone">
@@ -251,7 +284,7 @@ const UpdateUserPage = () => {
 
             <AlertDialog.Root open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
               <AlertDialog.Trigger asChild>
-                <button type="button" className="danger-btn">Delete account</button>
+                <button type="button" className="danger-btn" disabled={isDeleting}>Delete account</button>
               </AlertDialog.Trigger>
 
               <AlertDialog.Portal>

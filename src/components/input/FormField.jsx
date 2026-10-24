@@ -39,6 +39,7 @@ const FormField = ({
   const messageVisible = showErrorMessage !== undefined ? showErrorMessage : hasError;
   
   const isLabelActive = focused || Boolean(value && value.length > 0);
+  const errorId = `${id}-error`;
   
 
   const handleFocus = () => setFocused(true);
@@ -51,7 +52,7 @@ const FormField = ({
 
   return (
     <div className="input-field col s12">
-      <i className="material-icons prefix" style={{ color: iconColor }}>
+      <i className="material-icons prefix" style={{ color: iconColor }} aria-hidden="true">
         {icon}
       </i>
       <input
@@ -65,6 +66,8 @@ const FormField = ({
         onChange={onChange}
         onFocus={handleFocus}
         onBlur={handleBlur}
+        aria-invalid={hasError}
+        aria-describedby={errorMessage && messageVisible ? errorId : undefined}
       />
       <label
         htmlFor={id}
@@ -75,6 +78,8 @@ const FormField = ({
       </label>
       {errorMessage && (
         <div
+          id={errorId}
+          role="alert"
           className="center error-message"
           style={{ display: messageVisible ? 'block' : 'none' }}
         >

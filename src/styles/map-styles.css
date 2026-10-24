@@ -13,6 +13,14 @@
   margin: 0 1vw;
 }
 
+.appLoading {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .mapLoadingPlaceholder {
   height: calc(100vh - 74px);
   height: calc(100dvh - 74px);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
 import { MapContainer, TileLayer, FeatureGroup } from "react-leaflet";
@@ -21,11 +21,20 @@ const MapComponent = ({geofences}) => {
   const centerPoint = useSelector(state => state.centerPoint);
   
   const [featureGroupNode, setFeatureGroupNode] = useState(null);
+  // Mirror of featureGroupNode for handlers that must keep a stable identity
+  const featureGroupNodeRef = useRef(null);
   const featureGroupRef = useCallback((node) => {
-    if (node) setFeatureGroupNode(node);
+    if (node) {
+      featureGroupNodeRef.current = node;
+      setFeatureGroupNode(node);
+    }
   }, []);
 
-  const handleCreate = useCallback((e) => dispatch(addGeofence(e)), [dispatch]);
+  const handleCreate = useCallback(async (e) => {
+    const saved = await dispatch(addGeofence(e));
+    // Unsaved polygons (limit reached or write failed) must not stay on the map
+    if (!saved) featureGroupNodeRef.current?.removeLayer(e.layer);
+  }, [dispatch]);
 
   const handleEdit = useCallback((e) => dispatch(editGeofence(e)), [dispatch]);
 
@@ -36,8 +45,10 @@ const MapComponent = ({geofences}) => {
     const featureGroup = featureGroupNode;
     if (!featureGroup) return;
     
+    // Add a layer for every stored geofence that is not on the map yet. Freshly
+    // drawn polygons already carry their docId, so they are skipped here.
     geofences.forEach((geofence) => {
-      if (!geofence || geofence.dbLoaded !== true) return;
+      if (!geofence) return;
 
       let alreadyAdded = false;
       featureGroup.eachLayer((layer) => {
@@ -52,7 +63,6 @@ const MapComponent = ({geofences}) => {
       polygon.addTo(featureGroup);
     });
 
-    // console.log(featureGroup);
     featureGroup.eachLayer((layer) => {
       if (!layer.docId) return;
 

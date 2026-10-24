@@ -45,12 +45,13 @@ const ThemeToggle = ({ variant = 'plain', style, iconStyle }) => {
     <button
       type="button"
       onClick={toggleTheme}
-      aria-label="Toggle dark mode"
+      aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
       className={variant === 'nav' ? 'nav-icon-btn' : undefined}
       style={{ ...VARIANT_STYLES[variant], ...style }}
     >
       <IonIcon
         icon={theme === 'dark' ? sunnyOutline : moonOutline}
+        aria-hidden="true"
         style={{ fontSize: '1.5rem', ...iconStyle }}
       />
     </button>

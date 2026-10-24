@@ -9,6 +9,7 @@ import "leaflet-draw/dist/leaflet.draw.css";
 import osm from '../../map-providers';
 import { MARKER_STYLE } from '../../utils/drawStyles';
 import DrawEvents from './DrawEvents';
+import Spinner from '../ui/Spinner';
 
 const ZoomCapture = ({ mapRef }) => {
   const map = useMap();
@@ -30,12 +31,17 @@ const CenterPointSetterMap = () => {
 
   const mapRef = useRef(null);
   const [featureGroupNode, setFeatureGroupNode] = useState(null);
+  // Mirror of featureGroupNode so the EditControl handlers keep a stable identity
+  const featureGroupNodeRef = useRef(null);
   const featureGroupRef = useCallback((node) => {
-    if (node) setFeatureGroupNode(node);
+    if (node) {
+      featureGroupNodeRef.current = node;
+      setFeatureGroupNode(node);
+    }
   }, []);
 
-  const handleCreate = (e) => {
-    const featureGroup = featureGroupNode;
+  const handleCreate = useCallback((e) => {
+    const featureGroup = featureGroupNodeRef.current;
 
     if (featureGroup) {
       featureGroup.eachLayer((layer) => {
@@ -46,34 +52,26 @@ const CenterPointSetterMap = () => {
     }
 
     const { lat, lng } = e.layer.getLatLng();
-    const zoom = mapRef.current ? mapRef.current.getZoom() : null;
 
-    const centerPoint = {
-      coordinates: { lat, lng },
-      zoom
-    }
-    dispatch(setCenterPoint(centerPoint));
-  };
+    dispatch(setCenterPoint({ coordinates: { lat, lng }, zoom: mapRef.current?.getZoom() ?? null }));
+  }, [dispatch]);
 
-  const handleEdit = (e) => {
-    const { layers: { _layers } } = e;
-    const ids = Object.values(_layers).map(({ _leaflet_id }) => _leaflet_id);
-    const { lat, lng } = _layers[ids[0]].getLatLng();
+  const handleEdit = useCallback((e) => {
+    const [marker] = e.layers.getLayers();
+    if (!marker) return;
 
-    const zoom = mapRef.current ? mapRef.current.getZoom() : null;
+    const { lat, lng } = marker.getLatLng();
 
-    const centerPoint = {
-      coordinates: { lat, lng },
-      zoom
-    }
+    dispatch(editCenterPoint({ coordinates: { lat, lng }, zoom: mapRef.current?.getZoom() ?? null }));
+  }, [dispatch]);
 
-    dispatch(editCenterPoint(centerPoint));
-  };
+  const handleDelete = useCallback(() => {dispatch(deleteCenterPoint())}, [dispatch]);
 
-  const handleDelete = () => {dispatch(deleteCenterPoint())};
+  const hasCenterPoint = Boolean(centerPoint?.coordinates);
 
   useEffect(() => {
-    if (!featureGroupNode) return;
+    // centerPoint is {} while loading and right after logout
+    if (!featureGroupNode || !hasCenterPoint) return;
 
     // The group holds at most one layer: the center point marker
     const [marker] = featureGroupNode.getLayers();
@@ -91,7 +89,15 @@ const CenterPointSetterMap = () => {
       
       L.circleMarker([lat, lng], MARKER_STYLE).addTo(featureGroupNode);
     }
-  }, [centerPoint, featureGroupNode]);
+  }, [centerPoint, featureGroupNode, hasCenterPoint]);
+
+  if (!hasCenterPoint) {
+    return (
+      <div className="centerPointMapWrapper mapLoadingPlaceholder">
+        <Spinner />
+      </div>
+    );
+  }
 
   return (
     <>

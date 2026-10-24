@@ -1,49 +1,40 @@
 import { IonIcon } from "@ionic/react";
 import { copyOutline } from "ionicons/icons";
 
-import { coordinatesFormatConverter } from "../../helpers/formatters";
+import { buildP29Command, MAX_POINTS_PER_GEOFENCE } from "../../helpers/buildP29Command";
 import { toast } from "sonner";
 
-const handleCopy = async (e) => {
-  const content = e.currentTarget.parentNode.innerText;
-
+const copyToClipboard = async (content) => {
   try {
     await navigator.clipboard.writeText(content);
     toast.info("Copied to clipboard");
-  } catch (error) {
-    console.error("Error copying content", error);
+  } catch (_error) {
     toast.error("Could not copy to clipboard");
   }
 };
 
 const GetCommand = ({ geofence, index }) => {
-  if (geofence.coordinates.length > 10) {
+  if (geofence.coordinates.length > MAX_POINTS_PER_GEOFENCE) {
     return (
       <span className="error">
-        Coordinates limit exceeded. Edit geofence. Maximum 10 points.
+        Coordinates limit exceeded. Edit geofence. Maximum {MAX_POINTS_PER_GEOFENCE} points.
       </span>
     );
   }
 
-  let command = `(P29,1,${index},1,${geofence.coordinates.length}`;
-  geofence.coordinates.map((coordinate) => {
-    command += `,${coordinatesFormatConverter(coordinate.lng)},${coordinatesFormatConverter(coordinate.lat)}`;
-    return 0;
-  });
-  command += ")";
+  const command = buildP29Command(geofence, index);
+
   return (
     <span className="command">
       {command}
-      {geofence.coordinates.length <= 10 ? (
-        <IonIcon
-          className="copy"
-          slot="end"
-          icon={copyOutline}
-          onClick={handleCopy}
-        ></IonIcon>
-      ) : (
-        ""
-      )}
+      <button
+        type="button"
+        className="copy"
+        aria-label={`Copy command for geofence ${index + 1}`}
+        onClick={() => copyToClipboard(command)}
+      >
+        <IonIcon icon={copyOutline} aria-hidden="true" />
+      </button>
     </span>
   );
 };

@@ -33,10 +33,20 @@
 
 .copy {
   flex-shrink: 0;
+  display: inline-flex;
   margin-left: auto;
-  padding-left: 10px;
+  padding: 0 0 0 10px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
 
   cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
 
   &:hover {
     color: var(--color-primary);

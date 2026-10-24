@@ -6,8 +6,9 @@ export const centerPointSetterReducer = (centerPoint = {}, action) => {
     case centerPointSetterType.set:
       return action.payload;
 
+    // Mirrors the Firestore setDoc(..., { merge: true }) write
     case centerPointSetterType.edit:
-      return action.payload;
+      return { ...centerPoint, ...action.payload };
 
     case centerPointSetterType.default:
       return DEFAULT_CENTER_POINT;

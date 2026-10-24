@@ -1,10 +1,9 @@
-import {useEffect} from 'react'
+import {useEffect, useRef} from 'react'
 import M from 'materialize-css'
 import { Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
+import { toast } from 'sonner';
 import { logout } from '../../actions/authAction';
-import { clearGeofences } from '../../actions/geofencesActions';
-import { clearCenterPoint } from '../../actions/centerPointSetterAction';
 import ThemeToggle from '../ui/ThemeToggle';
 
 
@@ -12,19 +11,22 @@ const NavBar = () => {
   const dispatch = useDispatch();
   const user = useSelector((state)=> state.auth);
 
+  const dropdownTriggerRef = useRef(null);
+
+  // The store is cleared by AppRouter once Firebase reports the sign-out
   const handleLogout = () =>{
-    dispatch(logout());
-    dispatch(clearGeofences());
-    dispatch(clearCenterPoint());
+    dispatch(logout()).catch(() => toast.error("Error logging out"));
   }
 
   useEffect(() => {
-    const elems = document.querySelectorAll('.dropdown-trigger');
-    M.Dropdown.init(elems, {
+    const dropdown = M.Dropdown.init(dropdownTriggerRef.current, {
       coverTrigger: false, 
       constrainWidth: false, 
     });
     M.updateTextFields();
+
+    // Every page mounts its own NavBar: release Materialize's listeners on unmount
+    return () => dropdown.destroy();
   }, []);
 
   return (
@@ -35,8 +37,14 @@ const NavBar = () => {
             <span className=" left app-title">JT701 - Geofence Command Generator</span>
           </Link>
 
-          <Link data-target="dropdown1" className="dropdown-trigger right hide-on-large-only">
-            <i className="material-icons">menu</i>
+          <Link
+            ref={dropdownTriggerRef}
+            data-target="dropdown1"
+            className="dropdown-trigger right hide-on-large-only"
+            aria-label="Open menu"
+            aria-haspopup="true"
+          >
+            <i className="material-icons" aria-hidden="true">menu</i>
           </Link>
 
           <ul className="right hide-on-med-and-down">
@@ -71,7 +79,7 @@ const NavBar = () => {
             </li>
 
             <li>
-              <Link className="red-text waves-effect waves-red" onClick={handleLogout}>Logout</Link>
+              <Link className="red-text waves-effect waves-red" role="button" onClick={handleLogout}>Logout</Link>
             </li>
           </ul>
         </div>

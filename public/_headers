@@ -1,0 +1,7 @@
+# Netlify security headers. No CSP yet: Firebase Auth popups, OSM tiles and the
+# vendored Materialize need a tested allowlist before one can be enforced.
+/*
+  X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
