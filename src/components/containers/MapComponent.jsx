@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
 import { MapContainer, TileLayer, FeatureGroup } from "react-leaflet";
@@ -9,30 +9,46 @@ import "leaflet-draw/dist/leaflet.draw.css";
 import osm from '../../map-providers';
 
 import Spinner from '../ui/Spinner';
+import { DRAW_STYLE } from '../../utils/drawStyles';
 
 import { addGeofence, editGeofence, deleteGeofence } from '../../actions/geofencesActions';
+
+import '../../utils/leafletDrawPatch';
+import DrawEvents from './DrawEvents';
 
 const MapComponent = ({geofences}) => {
   const dispatch = useDispatch();
   const centerPoint = useSelector(state => state.centerPoint);
   
   const [featureGroupNode, setFeatureGroupNode] = useState(null);
+  // Mirror of featureGroupNode for handlers that must keep a stable identity
+  const featureGroupNodeRef = useRef(null);
   const featureGroupRef = useCallback((node) => {
-    if (node) setFeatureGroupNode(node);
+    if (node) {
+      featureGroupNodeRef.current = node;
+      setFeatureGroupNode(node);
+    }
   }, []);
 
-  const handleCreate = useCallback((e) => dispatch(addGeofence(e)), [dispatch]);
+  const handleCreate = useCallback(async (e) => {
+    const saved = await dispatch(addGeofence(e));
+    // Unsaved polygons (limit reached or write failed) must not stay on the map
+    if (!saved) featureGroupNodeRef.current?.removeLayer(e.layer);
+  }, [dispatch]);
 
   const handleEdit = useCallback((e) => dispatch(editGeofence(e)), [dispatch]);
 
   const handleDelete = useCallback((e) => dispatch(deleteGeofence(e)), [dispatch]);
 
+
   useEffect(() => {
     const featureGroup = featureGroupNode;
     if (!featureGroup) return;
-   
+    
+    // Add a layer for every stored geofence that is not on the map yet. Freshly
+    // drawn polygons already carry their docId, so they are skipped here.
     geofences.forEach((geofence) => {
-      if (!geofence || geofence.dbLoaded !== true) return;
+      if (!geofence) return;
 
       let alreadyAdded = false;
       featureGroup.eachLayer((layer) => {
@@ -41,14 +57,12 @@ const MapComponent = ({geofences}) => {
       if (alreadyAdded) return;
 
       const latlngs = geofence.coordinates.map((c) => [c.lat, c.lng]);
-      const polygon = L.polygon(latlngs);
+      
+      const polygon = L.polygon(latlngs, DRAW_STYLE);
       polygon.docId = geofence.docId;
       polygon.addTo(featureGroup);
     });
 
-    // Label every polygon on the map with its geofence's index (+1), so it
-    // can be matched with the generated command. Runs on every geofences
-    // change, which also keeps the label's position correct after edits.
     featureGroup.eachLayer((layer) => {
       if (!layer.docId) return;
 
@@ -81,9 +95,8 @@ const MapComponent = ({geofences}) => {
           <EditControl 
             position="topright" 
             onCreated={handleCreate}
-            onEdited={handleEdit}
-            onDeleted={handleDelete}
             draw={{
+              polygon: { shapeOptions: DRAW_STYLE },
               rectangle: false,
               circle: false,
               circlemarker: false,
@@ -92,6 +105,7 @@ const MapComponent = ({geofences}) => {
             }}
           />  
         </FeatureGroup>
+        <DrawEvents onEdited={handleEdit} onDeleted={handleDelete} />
         <TileLayer 
           url={osm.maptiler.url}
           attribution={osm.maptiler.attribution}

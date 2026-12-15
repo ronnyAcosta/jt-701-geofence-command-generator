@@ -20,10 +20,13 @@ const isLocalhost = Boolean(
 
 export function register(config) {
   if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
-    // Recarga la página una sola vez cuando el nuevo service worker toma control
+    // Reload once when an updated service worker takes control. Skipped on the
+    // first install (no controller yet), where clientsClaim() would otherwise
+    // reload the page and discard an in-progress drawing.
     let refreshing = false;
+    const hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (refreshing) return;
+      if (refreshing || !hadController) return;
       refreshing = true;
       window.location.reload();
     });

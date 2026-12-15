@@ -1,40 +1,42 @@
-import { IonIcon } from '@ionic/react';
-import { copyOutline } from 'ionicons/icons';
+import { IonIcon } from "@ionic/react";
+import { copyOutline } from "ionicons/icons";
 
-import { coordinatesFormatConverter } from '../../helpers/formatters';
-import { useCopyNotification } from '../../context/CopyContext';
+import { buildP29Command, MAX_POINTS_PER_GEOFENCE } from "../../helpers/buildP29Command";
+import { toast } from "sonner";
 
-
-const GetCommand = ({geofence, index}) => {
-  const { notifyCopied } = useCopyNotification();
-
-  const handleCopy = (e) => {
-    const content = e.target.parentNode.innerText;
-    navigator.clipboard.writeText(content)
-      .then(() => notifyCopied())
-      .catch(() => console.log("Error at reading content"));
-  };
-
-  if(geofence.coordinates.length > 10){
-    return(
-      <span className='error'>
-        Coordinates limit exceeded. Edit the geofence.
-      </span>
-    )   
+const copyToClipboard = async (content) => {
+  try {
+    await navigator.clipboard.writeText(content);
+    toast.info("Copied to clipboard");
+  } catch (_error) {
+    toast.error("Could not copy to clipboard");
   }
-  
-  let command = `(P29,1,${index},1,${geofence.coordinates.length}`;
-  geofence.coordinates.map(coordinate => {
-    command += `,${coordinatesFormatConverter(coordinate.lng)},${coordinatesFormatConverter(coordinate.lat)}`;
-    return 0;
-});
-  command += ')';
+};
+
+const GetCommand = ({ geofence, index }) => {
+  if (geofence.coordinates.length > MAX_POINTS_PER_GEOFENCE) {
+    return (
+      <span className="error">
+        Coordinates limit exceeded. Edit geofence. Maximum {MAX_POINTS_PER_GEOFENCE} points.
+      </span>
+    );
+  }
+
+  const command = buildP29Command(geofence, index);
+
   return (
-    <span className='command'>
+    <span className="command">
       {command}
-      {geofence.coordinates.length <= 10 ? <IonIcon className='copy' slot="end" icon={copyOutline} onClick={handleCopy}></IonIcon> : ""}
+      <button
+        type="button"
+        className="copy"
+        aria-label={`Copy command for geofence ${index + 1}`}
+        onClick={() => copyToClipboard(command)}
+      >
+        <IonIcon icon={copyOutline} aria-hidden="true" />
+      </button>
     </span>
   );
-}
+};
 
 export default GetCommand;

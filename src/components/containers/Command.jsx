@@ -5,7 +5,7 @@ import GetCommand from '../ui/GetCommand';
 const Command = ({geofence, index}) =>{
   
   return(
-    <div className='commandContainer' key={index}>
+    <div className='commandContainer'>
       Geofence {index + 1}: 
       <GetCommand geofence={geofence} index={index} />
     </div>

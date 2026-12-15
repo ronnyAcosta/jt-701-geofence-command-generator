@@ -1,4 +1,4 @@
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, signInWithRedirect, signOut, updateProfile } from "firebase/auth";
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, signOut, updateProfile } from "firebase/auth";
 import { auth, googleAuthProvider } from "../firebase/config-firebase";
 import { authType } from "../types/authType";
 
@@ -22,19 +22,13 @@ const updateUserName = (uid, displayName) =>{
   }
 }
 
+// Rejects when the popup is closed or blocked; callers handle the error
 const googleLoginWithPopUp = () =>{
   return async (dispatch) =>{
-    const { user } = await signInWithPopup(auth, googleAuthProvider)
-    try {
-      dispatch(login(user.uid, user.displayName));
-
-    } catch (error) {
-      console.log(error);
-    }
+    const { user } = await signInWithPopup(auth, googleAuthProvider);
+    dispatch(login(user.uid, user.displayName));
   }
 }
-
-const googleLoginWithRedirect = () => signInWithRedirect(auth, googleAuthProvider);
 
 const loginWithEmail = (email, password) =>{
   return async (dispatch) =>{
@@ -43,11 +37,13 @@ const loginWithEmail = (email, password) =>{
   }
 }
 
+// Clears the auth slice; dispatched by AppRouter whenever Firebase reports no user
+const clearAuth = () => ({ type: authType.logout });
+
+// Store cleanup happens in AppRouter's onAuthStateChanged listener
 const logout = () =>{
-  return async (dispatch) =>{
-    await signOut(auth).then(() =>{
-      dispatch({type: authType.logout});
-    })
+  return async () =>{
+    await signOut(auth);
   }
 }
 
@@ -59,4 +55,4 @@ const register = (userName, email, password) =>{
   }
 }
 
-export {login, loginWithEmail, googleLoginWithPopUp, googleLoginWithRedirect, logout, register, updateUserName}
+export {login, loginWithEmail, googleLoginWithPopUp, logout, clearAuth, register, updateUserName}

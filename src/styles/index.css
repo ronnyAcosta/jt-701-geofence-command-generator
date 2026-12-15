@@ -1,0 +1,10 @@
+@import url('https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Poppins&family=Roboto&display=swap');
+@import url('./variables.css');
+@import url('./auth-styles.css');
+@import url('./title-bar-styles.css');
+@import url('./update-info-styles.css');
+@import url('./tag-styles.css');
+@import url('./map-styles.css');
+@import url('./commands-styles.css');
+@import url('./navbar-styles.css');
+@import url('./form-styles.css');
