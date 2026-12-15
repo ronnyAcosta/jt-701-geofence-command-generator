@@ -16,7 +16,7 @@ const copyToClipboard = async (content) => {
 const GetCommand = ({ geofence, index }) => {
   if (geofence.coordinates.length > MAX_POINTS_PER_GEOFENCE) {
     return (
-      <span className="error">
+      <span className="command">
         Coordinates limit exceeded. Edit geofence. Maximum {MAX_POINTS_PER_GEOFENCE} points.
       </span>
     );
