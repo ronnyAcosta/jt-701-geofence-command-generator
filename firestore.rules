@@ -59,6 +59,7 @@ service cloud.firestore {
       // Validated on the merged result, so setDoc(..., { merge: true }) passes too
       allow create, update: if isOwner(userId)
         && centerPointId == 'default'
+        && request.resource.data.keys().hasOnly(['coordinates', 'zoom'])
         && isCoordPoint(request.resource.data.coordinates)
         && (!('zoom' in request.resource.data)
             || request.resource.data.zoom == null
