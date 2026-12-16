@@ -226,9 +226,6 @@ importers:
       redux-thunk:
         specifier: ^3.1.0
         version: 3.1.0(redux@5.0.1)
-      semver:
-        specifier: ^7.7.1
-        version: 7.8.5
       sonner:
         specifier: ^2.0.8
         version: 2.0.8(@types/react@18.3.31)(react-dom@19.2.2(react@19.2.2))(react@19.2.2)
