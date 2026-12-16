@@ -6,24 +6,62 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == userId;
     }
 
+    // Rules stop at 1000 evaluated expressions per request and a geofence can
+    // have 30 points, so the per-point check is kept as small as possible.
+    // Exactly two entries, both numbers: a non-map value or a missing lat/lng
+    // makes p.lat / p.lng an evaluation error, which denies the request.
+    function isPointShape(p) {
+      return p.size() == 2 && p.lat is number && p.lng is number;
+    }
+
     // lng is not range-checked: Leaflet returns unwrapped longitudes (e.g. 290.5)
     // when drawing on another world copy, and the app stores them as-is.
     function isCoordPoint(p) {
-      return p is map
-        && p.keys().hasAll(['lat', 'lng'])
-        && p.keys().hasOnly(['lat', 'lng'])
-        && p.lat is number && p.lat >= -90 && p.lat <= 90
-        && p.lng is number;
+      return isPointShape(p) && p.lat >= -90 && p.lat <= 90;
     }
 
-    // Rules cannot loop: the first and last points are checked, size bounds the rest.
+    // Rules cannot loop, so every index up to the 30-point cap is checked
+    // explicitly. Only the first and last points get the lat range check
+    // (with it on every point the request goes over the expression limit);
+    // the shape check on the rest is what stops a doc from being padded.
+    // Headroom is small: measured in the emulator, a 30-point write still fits
+    // with a cap of 34 but not 38. Re-run `pnpm test:rules` after any change here.
     // The 10-point limit of the P29 command is enforced in the UI, not here,
     // because larger polygons can be saved and then edited down.
     function isValidCoordinates(c) {
+      let n = c.size();
       return c is list
-        && c.size() >= 3 && c.size() <= 100
+        && n >= 3 && n <= 30
         && isCoordPoint(c[0])
-        && isCoordPoint(c[c.size() - 1]);
+        && isCoordPoint(c[n - 1])
+        && isPointShape(c[1])
+        && isPointShape(c[2])
+        && (n <= 3 || isPointShape(c[3]))
+        && (n <= 4 || isPointShape(c[4]))
+        && (n <= 5 || isPointShape(c[5]))
+        && (n <= 6 || isPointShape(c[6]))
+        && (n <= 7 || isPointShape(c[7]))
+        && (n <= 8 || isPointShape(c[8]))
+        && (n <= 9 || isPointShape(c[9]))
+        && (n <= 10 || isPointShape(c[10]))
+        && (n <= 11 || isPointShape(c[11]))
+        && (n <= 12 || isPointShape(c[12]))
+        && (n <= 13 || isPointShape(c[13]))
+        && (n <= 14 || isPointShape(c[14]))
+        && (n <= 15 || isPointShape(c[15]))
+        && (n <= 16 || isPointShape(c[16]))
+        && (n <= 17 || isPointShape(c[17]))
+        && (n <= 18 || isPointShape(c[18]))
+        && (n <= 19 || isPointShape(c[19]))
+        && (n <= 20 || isPointShape(c[20]))
+        && (n <= 21 || isPointShape(c[21]))
+        && (n <= 22 || isPointShape(c[22]))
+        && (n <= 23 || isPointShape(c[23]))
+        && (n <= 24 || isPointShape(c[24]))
+        && (n <= 25 || isPointShape(c[25]))
+        && (n <= 26 || isPointShape(c[26]))
+        && (n <= 27 || isPointShape(c[27]))
+        && (n <= 28 || isPointShape(c[28]));
     }
 
     // Parent user doc: not used by the app. Read-only.
@@ -34,7 +72,12 @@ service cloud.firestore {
     match /users/{userId}/geofences/{geofenceId} {
       allow read: if isOwner(userId);
 
+      // New docs use their slot as the doc id ("0"-"9"), so a user has at most
+      // 10 of them and two docs cannot share a slot. Legacy random-id docs can
+      // still be read, updated and deleted, but no new ones can be created.
       allow create: if isOwner(userId)
+        && geofenceId in ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
+        && request.resource.data.slot == int(geofenceId)
         && request.resource.data.keys().hasAll(['date', 'docId', 'slot', 'coordinates'])
         && request.resource.data.keys().hasOnly(['date', 'docId', 'slot', 'coordinates'])
         && request.resource.data.docId == geofenceId

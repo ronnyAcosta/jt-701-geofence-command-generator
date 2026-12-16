@@ -5,7 +5,12 @@ import { collection, deleteDoc, doc, getDocs, orderBy, query, setDoc, updateDoc,
 import { toast } from "sonner";
 import { getSlots } from "../helpers/getSlots";
 import { buildSlotArray } from "../helpers/buildSlotArray";
+import { findFreeSlot } from "../helpers/findFreeSlot";
 const MAX_GEOFENCES = 10;
+// Mirrors the cap in firestore.rules (isValidCoordinates). The P29 command
+// itself allows 10 points; the extra room lets a polygon be saved and edited down.
+const MAX_STORED_POINTS = 30;
+const TOO_MANY_POINTS_MESSAGE = `Geofences can have at most ${MAX_STORED_POINTS} points`;
 
 const add = (data) =>{
   return {
@@ -52,21 +57,29 @@ const addGeofence = (e) => {
     // reserved in the store before another addGeofence can read it.
     const geofences = getState().geofences;
 
-    const activeGeofences = geofences.filter((geofence) => geofence != null).length;
-    if (activeGeofences >= MAX_GEOFENCES) return false;
+    const coordinates = toCoordinates(e.layer);
+    if (coordinates.length > MAX_STORED_POINTS) {
+      toast.error(`${TOO_MANY_POINTS_MESSAGE}.`);
+      return false;
+    }
 
-    let slot = geofences.findIndex((geofence) => geofence == null);
-    if (slot === -1) slot = geofences.length;
+    const slot = findFreeSlot(geofences, MAX_GEOFENCES);
+    if (slot === -1) {
+      toast.error("No free geofence slot. Delete a geofence first.");
+      return false;
+    }
 
-    const docRef = doc(geofencesCollection(uid));
+    // The slot is the doc id: the rules allow only "0"-"9", one doc per slot
+    const docId = String(slot);
+    const docRef = doc(geofencesCollection(uid), docId);
     const data = {
       date: new Date(),
-      docId: docRef.id,
+      docId,
       slot,
-      coordinates: toCoordinates(e.layer),
+      coordinates,
     };
 
-    e.layer.docId = docRef.id;
+    e.layer.docId = docId;
     dispatch(add(data));
 
     try{
@@ -98,17 +111,22 @@ const editGeofence = (e) => {
 
     if (edits.length === 0) return;
 
+    // Polygons over the point cap would be rejected by the rules: revert them
+    // without writing, like failed edits
+    const oversized = edits.filter(({ coordinates }) => coordinates.length > MAX_STORED_POINTS);
+    const writable = edits.filter(({ coordinates }) => coordinates.length <= MAX_STORED_POINTS);
+
     const results = await Promise.allSettled(
-      edits.map(({ stored, coordinates }) =>
+      writable.map(({ stored, coordinates }) =>
         updateDoc(doc(db, `users/${uid}/geofences/${stored.docId}`), { coordinates })
       )
     );
 
-    const saved = edits.filter((_, i) => results[i].status === "fulfilled");
-    const failed = edits.filter((_, i) => results[i].status === "rejected");
+    const saved = writable.filter((_, i) => results[i].status === "fulfilled");
+    const failed = writable.filter((_, i) => results[i].status === "rejected");
 
-    // Put failed layers back to their stored shape so the map matches the DB
-    failed.forEach(({ layer, stored }) => {
+    // Put failed and oversized layers back to their stored shape so the map matches the DB
+    [...failed, ...oversized].forEach(({ layer, stored }) => {
       layer.setLatLngs(stored.coordinates.map(({ lat, lng }) => [lat, lng]));
     });
 
@@ -122,6 +140,10 @@ const editGeofence = (e) => {
 
     if (failed.length > 0) {
       toast.error(`Error editing ${pluralize(failed.length)} ${getSlots(failed.map(({ stored }) => stored))}.`);
+    }
+
+    if (oversized.length > 0) {
+      toast.error(`${TOO_MANY_POINTS_MESSAGE}. Reverted ${pluralize(oversized.length)} ${getSlots(oversized.map(({ stored }) => stored))}.`);
     }
   }
 }
