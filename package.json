@@ -1,6 +1,6 @@
 {
-  "name": "jt701-geofencee-command-generator",
-  "version": "1.4.5",
+  "name": "jt701-geofence-command-generator",
+  "version": "2.0.0",
   "private": true,
   "dependencies": {
     "@ionic/react": "^7.2.1",
