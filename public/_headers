@@ -1,0 +1,10 @@
+# Netlify security headers.
+# CSP (enforced; tested in report-only first). Any new external origin
+# (script, style, font, image, API) must be added here. Scripts stay free of
+# 'unsafe-inline' because the build sets INLINE_RUNTIME_CHUNK=false.
+/*
+  X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy:default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' data: https://*.googleapis.com; frame-src https://jt701-gcg.firebaseapp.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'

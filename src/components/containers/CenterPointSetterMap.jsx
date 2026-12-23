@@ -1,11 +1,15 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import L from 'leaflet';
+import { setCenterPoint, editCenterPoint, deleteCenterPoint, DEFAULT_CENTER_POINT } from '../../actions/centerPointSetterAction';
 import { MapContainer, TileLayer, FeatureGroup, useMap } from "react-leaflet";
 import { EditControl } from 'react-leaflet-draw';
 import { useDispatch, useSelector } from 'react-redux';
-import { setCenterPoint, editCenterPoint, deleteCenterPoint } from '../../actions/centerPointSetterAction';
 import "leaflet/dist/leaflet.css";
 import "leaflet-draw/dist/leaflet.draw.css";
 import osm from '../../map-providers';
+import { MARKER_STYLE } from '../../utils/drawStyles';
+import DrawEvents from './DrawEvents';
+import Spinner from '../ui/Spinner';
 
 const ZoomCapture = ({ mapRef }) => {
   const map = useMap();
@@ -17,15 +21,27 @@ const ZoomCapture = ({ mapRef }) => {
   return null;
 };
 
+const isDefaultCenterPoint = ({ coordinates }) =>
+  coordinates.lat === DEFAULT_CENTER_POINT.coordinates.lat &&
+  coordinates.lng === DEFAULT_CENTER_POINT.coordinates.lng;
+
 const CenterPointSetterMap = () => {
   const dispatch = useDispatch();
   const centerPoint = useSelector(state => state.centerPoint);
 
   const mapRef = useRef(null);
-  const featureGroupRef = useRef(null);
+  const [featureGroupNode, setFeatureGroupNode] = useState(null);
+  // Mirror of featureGroupNode so the EditControl handlers keep a stable identity
+  const featureGroupNodeRef = useRef(null);
+  const featureGroupRef = useCallback((node) => {
+    if (node) {
+      featureGroupNodeRef.current = node;
+      setFeatureGroupNode(node);
+    }
+  }, []);
 
-  const handleCreate = (e) => {
-    const featureGroup = featureGroupRef.current;
+  const handleCreate = useCallback((e) => {
+    const featureGroup = featureGroupNodeRef.current;
 
     if (featureGroup) {
       featureGroup.eachLayer((layer) => {
@@ -36,31 +52,52 @@ const CenterPointSetterMap = () => {
     }
 
     const { lat, lng } = e.layer.getLatLng();
-    const zoom = mapRef.current ? mapRef.current.getZoom() : null;
 
-    const centerPoint = {
-      coordinates: { lat, lng },
-      zoom
+    dispatch(setCenterPoint({ coordinates: { lat, lng }, zoom: mapRef.current?.getZoom() ?? null }));
+  }, [dispatch]);
+
+  const handleEdit = useCallback((e) => {
+    const [marker] = e.layers.getLayers();
+    if (!marker) return;
+
+    const { lat, lng } = marker.getLatLng();
+
+    dispatch(editCenterPoint({ coordinates: { lat, lng }, zoom: mapRef.current?.getZoom() ?? null }));
+  }, [dispatch]);
+
+  const handleDelete = useCallback(() => {dispatch(deleteCenterPoint())}, [dispatch]);
+
+  const hasCenterPoint = Boolean(centerPoint?.coordinates);
+
+  useEffect(() => {
+    // centerPoint is {} while loading and right after logout
+    if (!featureGroupNode || !hasCenterPoint) return;
+
+    // The group holds at most one layer: the center point marker
+    const [marker] = featureGroupNode.getLayers();
+
+    if (isDefaultCenterPoint(centerPoint)) {
+      if (marker) featureGroupNode.removeLayer(marker);
+      return;
     }
-    dispatch(setCenterPoint(centerPoint));
-  };
 
-  const handleEdit = (e) => {
-    const { layers: { _layers } } = e;
-    const ids = Object.values(_layers).map(({ _leaflet_id }) => _leaflet_id);
-    const { lat, lng } = _layers[ids[0]].getLatLng();
+    const { lat, lng } = centerPoint.coordinates;
 
-    const zoom = mapRef.current ? mapRef.current.getZoom() : null;
-
-    const centerPoint = {
-      coordinates: { lat, lng },
-      zoom
+    if (marker) {
+      marker.setLatLng([lat, lng]);
+    } else {
+      
+      L.circleMarker([lat, lng], MARKER_STYLE).addTo(featureGroupNode);
     }
+  }, [centerPoint, featureGroupNode, hasCenterPoint]);
 
-    dispatch(editCenterPoint(centerPoint));
-  };
-
-  const handleDelete = () => {dispatch(deleteCenterPoint())};
+  if (!hasCenterPoint) {
+    return (
+      <div className="centerPointMapWrapper mapLoadingPlaceholder">
+        <Spinner />
+      </div>
+    );
+  }
 
   return (
     <>
@@ -70,18 +107,17 @@ const CenterPointSetterMap = () => {
           <EditControl
             position="topright"
             onCreated={handleCreate}
-            onEdited={handleEdit}
-            onDeleted={handleDelete}
             draw={{
+              circlemarker: MARKER_STYLE,
               rectangle: false,
               circle: false,
-              circlemarker: true,
               marker: false,
               polyline: false,
               polygon: false
             }}
           />
         </FeatureGroup>
+        <DrawEvents onEdited={handleEdit} onDeleted={handleDelete} />
         <TileLayer
           url={osm.maptiler.url}
           attribution={osm.maptiler.attribution}

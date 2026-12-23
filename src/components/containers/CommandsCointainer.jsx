@@ -1,5 +1,5 @@
 import Command from './Command'
-import Error from '../ui/Error'
+import CommandLimitError from '../ui/CommandLimitError'
 
 const CommandsCointainer = ({geofences, COMMANDS_QTY}) => {
   return (
@@ -10,14 +10,14 @@ const CommandsCointainer = ({geofences, COMMANDS_QTY}) => {
         if (index < COMMANDS_QTY) {
           return(
             <Command 
-              key = {geofence.docId ?? geofence._id}
+              key = {geofence.docId}
               index = {index}
               geofence = {geofence}
             />)
         } else {
           return(
-            <Error 
-            key = {geofence.docId ?? geofence._id}
+            <CommandLimitError 
+            key = {geofence.docId}
             index = {index}
             />)
           }

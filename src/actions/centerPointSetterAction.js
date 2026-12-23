@@ -2,6 +2,7 @@ import { centerPointSetterType } from "../types/centerPointSetterType";
 
 import { auth, db } from "../firebase/config-firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
+import { toast } from "sonner";
 
 const DEFAULT_CENTER_POINT = {
   coordinates: {
@@ -45,31 +46,53 @@ const load = (data) => {
 
 const setCenterPoint = (centerPoint) => {
   return async (dispatch) => {
-    const id = auth.currentUser.uid;
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
 
-    await setDoc(getCenterPointDocRef(id), centerPoint);
+    try{
+      await setDoc(getCenterPointDocRef(uid), centerPoint);
 
-    dispatch(set(centerPoint));
+      toast.success("Center point setted successfully");
+
+      dispatch(set(centerPoint));
+    } catch (e) {
+      toast.error("Error setting center point");
+    }
   };
 };
 
 const editCenterPoint = (centerPoint) => {
   return async (dispatch) => {
-    const id = auth.currentUser.uid;
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
 
-    await setDoc(getCenterPointDocRef(id), centerPoint, { merge: true });
+    try{
+      await setDoc(getCenterPointDocRef(uid), centerPoint, { merge: true });
 
-    dispatch(edit(centerPoint))
+      toast.success("Center point setted successfully");
+      dispatch(edit(centerPoint))
+
+    }catch(e){
+      toast.error("Error setting center point");
+    }
   }
 }
 
 const deleteCenterPoint = () => {
   return async (dispatch) => {
-    const id = auth.currentUser.uid;
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
 
-    await setDoc(getCenterPointDocRef(id), DEFAULT_CENTER_POINT);
+    try{
+      await setDoc(getCenterPointDocRef(uid), DEFAULT_CENTER_POINT);
 
-    dispatch(defaultPoint());
+      toast.success("Center point setted to default");
+      dispatch(defaultPoint());
+
+    } catch(e){
+      toast.error("Error deleting center point");
+    }
+
   }
 };
 
@@ -81,19 +104,25 @@ const clearCenterPoint = () => {
 
 const loadCenterPoint = () => {
   return async (dispatch) => {
-    const id = auth.currentUser.uid;
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
 
     try {
-      const centerPointSnapshot = await getDoc(getCenterPointDocRef(id));
+      const centerPointSnapshot = await getDoc(getCenterPointDocRef(uid));
+
+      // The user may have signed out (or changed) while the request was in flight
+      if (auth.currentUser?.uid !== uid) return;
 
       if (centerPointSnapshot.exists()) {
         dispatch(load(centerPointSnapshot.data()));
       } else {
-        await setDoc(getCenterPointDocRef(id), DEFAULT_CENTER_POINT);
+        await setDoc(getCenterPointDocRef(uid), DEFAULT_CENTER_POINT);
         dispatch(defaultPoint());
       }
     } catch (error) {
-      console.error('Error loading centerPoint:', error.code, error.message);
+      // Fall back to the default view so the map does not spin forever
+      if (auth.currentUser?.uid === uid) dispatch(defaultPoint());
+      toast.error("Error loading map center point");
     }
   };
 };

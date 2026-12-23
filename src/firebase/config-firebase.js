@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
-import { getAuth, GoogleAuthProvider } from "firebase/auth";
+import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
+import { connectAuthEmulator, getAuth, GoogleAuthProvider } from "firebase/auth";
 
 const firebaseConfig = {
   apiKey: process.env.REACT_APP_FIREBASE_API_KEY,
@@ -19,5 +19,11 @@ const db = getFirestore(app);
 const googleAuthProvider = new GoogleAuthProvider();
 
 const auth = getAuth();
+
+// Local testing only (pnpm start:emulators). Netlify builds never set this variable.
+if (process.env.REACT_APP_USE_EMULATORS === "true") {
+  connectAuthEmulator(auth, "http://127.0.0.1:9099");
+  connectFirestoreEmulator(db, "127.0.0.1", 8080);
+}
 
 export { app, db, auth, googleAuthProvider };
