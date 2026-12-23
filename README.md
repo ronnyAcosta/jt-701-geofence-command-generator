@@ -1,10 +1,10 @@
 # JT701 Geofence Command Generator
 
-Draw geofences on a map and get ready-to-send **P29 commands** for **Jointech JT-701** GPS padlocks. The P29 command tells the lock it may only be opened inside those zones.
+Draw geofences on a map and get ready-to-send commands for **Jointech JT-701** GPS padlocks. Each command tells the lock it may only be opened inside that zone.
 
 **Live app:** https://jt701-geofence-commands-generator.netlify.app
 
-![Map with three geofences and their P29 commands](docs/screenshots/map-light.jpg)
+![Map with three geofences and their commands](docs/screenshots/map-light.jpg)
 
 <details>
 <summary>More screenshots</summary>
@@ -18,7 +18,7 @@ Draw geofences on a map and get ready-to-send **P29 commands** for **Jointech JT
 ## Features
 
 - Draw, edit and delete up to **10 polygon geofences** on an OpenStreetMap map.
-- One **P29 command per geofence**, with a copy-to-clipboard button.
+- One **command per geofence**, with a copy-to-clipboard button.
 - Geofences are **saved** in Cloud Firestore and restored on every device.
 - Choose your own **default map center and zoom**.
 - Installable as a **Progressive Web App**.
@@ -27,21 +27,9 @@ Draw geofences on a map and get ready-to-send **P29 commands** for **Jointech JT
 
 ![Drawing a geofence and getting its command](docs/screenshots/draw-geofence.gif)
 
-Each geofence becomes one command:
+<sub>Map data in all screenshots © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.</sub>
 
-```
-(P29,1,<slot>,1,<points>,<lng1>,<lat1>,<lng2>,<lat2>,...)
-```
-
-- `slot` is the geofence number on the lock, from 0 to 9 (shown as 1–10 in the app).
-- `points` is the number of vertices. The lock accepts **up to 10 points** per geofence; the app warns you if a polygon has more.
-- Coordinates are written as degrees and minutes (`DDMM.MMMM`), longitude first. For example, 18.5° N, 69.9° W becomes `-6954.0000,1830.0000`.
-
-Example for a triangle in slot 0:
-
-```
-(P29,1,0,1,3,-6954.0000,1830.0000,-6948.0000,1830.0000,-6948.0000,1824.0000)
-```
+Draw a polygon and the app writes its command, ready to copy and send to the lock. The lock accepts **up to 10 points** per geofence; the app warns you if a polygon has more.
 
 Deleting a geofence frees its slot without renumbering the others, so the commands already sent to a lock stay valid. A new geofence takes the first free slot.
 
@@ -136,7 +124,7 @@ src/
 ├── components/    Map, command list, layout and UI components
 ├── context/       Theme (light/dark)
 ├── firebase/      Firebase setup and emulator wiring
-├── helpers/       P29 command builder, slot handling, formatters (with tests)
+├── helpers/       Command builder, slot handling, formatters (with tests)
 ├── pages/         Login, register, map, set map center, edit profile
 ├── reducers/      Redux reducers
 ├── routers/       Public and private routes
@@ -148,3 +136,9 @@ firestore.rules    Firestore security rules
 ## License
 
 [MIT](LICENSE) © 2026 Ronny Acosta
+
+The MIT license covers this project's own code. Third-party software keeps its own license, listed in [THIRD-PARTY-NOTICES.txt](public/THIRD-PARTY-NOTICES.txt). In particular, `react-leaflet` uses the [Hippocratic License 2.1](https://firstdonoharm.dev/version/2/1/license/), which also sets conditions on use.
+
+## Disclaimer
+
+This is an independent project. It is not affiliated with, endorsed by or sponsored by Jointech. Product names and trademarks belong to their respective owners.
