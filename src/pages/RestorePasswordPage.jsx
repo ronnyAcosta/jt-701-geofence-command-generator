@@ -16,7 +16,10 @@ const RestorePasswordPage = () => {
     e.preventDefault();
 
     await sendPasswordResetEmail(auth, email)
-      .then(() => toast.success("Password reset email sent"))
+      .then(() => {
+        toast.success("Password reset email sent. Check your spam folder if you don't see it.");
+        setEmail('');
+      })
       .catch((e)=> toast.error("Error sending password reset email"));
   }
 
