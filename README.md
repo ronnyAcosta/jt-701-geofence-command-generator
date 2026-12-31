@@ -35,7 +35,7 @@ Deleting a geofence frees its slot without renumbering the others, so the comman
 
 ## Tech stack
 
-- **React 19** (Create React App), **React Router 7**, **Redux** + Redux Thunk
+- **React 19** (Vite), **React Router 7**, **Redux** + Redux Thunk
 - **Leaflet** with react-leaflet and leaflet-draw
 - **Firebase** Authentication and Cloud Firestore
 - Materialize CSS, Radix UI primitives and Sonner, styled with plain CSS
@@ -93,7 +93,9 @@ If a real session gets restored in emulator mode, log out first or use a private
 |---|---|
 | `pnpm start` | Development server |
 | `pnpm build` | Production build in `build/` (no source maps) |
-| `pnpm test` | Unit tests (Jest) |
+| `pnpm test` | Unit tests (Vitest) |
+| `pnpm lint` | ESLint |
+| `pnpm start:prod` | Serves the production build locally |
 | `pnpm test:rules` | Firestore security rules tests in a throwaway emulator |
 | `pnpm emulators` | Firebase Auth and Firestore emulators |
 | `pnpm start:emulators` | Development server connected to the emulators |
