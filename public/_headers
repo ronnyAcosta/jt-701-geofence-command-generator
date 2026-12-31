@@ -1,7 +1,7 @@
 # Netlify security headers.
 # CSP (enforced; tested in report-only first). Any new external origin
 # (script, style, font, image, API) must be added here. Scripts stay free of
-# 'unsafe-inline' because the build sets INLINE_RUNTIME_CHUNK=false.
+# 'unsafe-inline' because Vite does not inline scripts into index.html.
 /*
   X-Frame-Options: SAMEORIGIN
   X-Content-Type-Options: nosniff
